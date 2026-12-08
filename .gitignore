@@ -1,0 +1,12 @@
+bin/
+obj/
+_buildcheck/
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+wwwroot/images/products/
+.vs/
+.idea/
+*.user
+*.suo
+

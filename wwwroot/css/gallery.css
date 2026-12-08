@@ -1,0 +1,1 @@
+.image-gallery{display:flex;gap:10px;margin-top:12px;overflow:auto}.image-gallery img{width:76px;height:76px;object-fit:cover;border:1px solid var(--line)}

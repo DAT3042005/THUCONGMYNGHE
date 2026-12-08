@@ -1,0 +1,1 @@
+.editable-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.editable-row form{display:flex;align-items:center;gap:7px;flex:1;margin:0}.editable-row input{min-width:100px;flex:1;border:1px solid var(--line);padding:9px;font-size:11px}.editable-row form:last-child{flex:0}.editable-row .button{padding:9px 12px}.admin-add-form .button{white-space:nowrap}

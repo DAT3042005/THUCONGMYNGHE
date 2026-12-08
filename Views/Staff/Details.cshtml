@@ -1,0 +1,64 @@
+@model CustomerOrder
+@{
+    ViewData["Title"] = "Chi tiết đơn hàng";
+    var allowedStatuses = (string[])ViewBag.AllowedStatuses;
+    var subtotal = Model.Items.Sum(x => x.UnitPrice * x.Quantity);
+}
+<section class="page-wrap admin-page">
+    <a class="back-link" asp-action="Orders">← Danh sách đơn</a>
+    <div class="eyebrow">ĐƠN HÀNG · @Model.Code</div>
+    <h1 class="page-title">@Model.Customer.FullName <em>· @Model.Status</em></h1>
+    <div class="cart-layout">
+        <div>
+            <article class="order-card">
+                <h3>Sản phẩm</h3>
+                @foreach (var item in Model.Items)
+                {
+                    <div class="order-line"><span>@item.ProductName × @item.Quantity</span><b>@((item.UnitPrice * item.Quantity).ToString("N0"))₫</b></div>
+                }
+                <div class="order-line"><span>Tiền hàng</span><b>@subtotal.ToString("N0")₫</b></div>
+                <div class="order-line"><span>Phí giao hàng</span><b>@Model.Shipment?.Fee.ToString("N0")₫</b></div>
+                <hr><div class="summary-total"><span>Tổng thanh toán</span><b>@Model.Total.ToString("N0")₫</b></div>
+            </article>
+
+            @if (allowedStatuses.Length > 0)
+            {
+                <article class="order-card staff-action">
+                    <h3>Cập nhật trạng thái</h3>
+                    <form asp-action="UpdateStatus" method="post">
+                        <input type="hidden" name="id" value="@Model.Id">
+                        <select name="status">@foreach (var status in allowedStatuses){<option value="@status">@status</option>}</select>
+                        <button class="button button-dark">Lưu trạng thái</button>
+                    </form>
+                </article>
+            }
+
+            <article class="order-card staff-action">
+                <h3>Giao hàng</h3>
+                <p>Người nhận: @Model.Shipment?.Recipient · @Model.Shipment?.Phone<br>Địa chỉ: @Model.Shipment?.Address</p>
+                @if (Model.Status != "Đã hủy")
+                {
+                    <form asp-action="UpdateShipping" method="post">
+                        <input type="hidden" name="id" value="@Model.Id">
+                        <label>Mã vận đơn<input name="trackingCode" value="@Model.Shipment?.TrackingCode"></label>
+                        <label>Phí giao hàng<input name="fee" type="number" min="0" value="@Model.Shipment?.Fee"></label>
+                        <button class="button button-outline">Cập nhật giao hàng</button>
+                    </form>
+                }
+            </article>
+        </div>
+        <aside class="order-summary">
+            <h3>Thanh toán</h3>
+            <div><span>Phương thức</span><b>@Model.Payment?.Method</b></div>
+            <div><span>Trạng thái</span><b>@Model.Payment?.Status</b></div>
+            @if (Model.Payment?.Method == "BankTransfer" && Model.Payment.Status == "Chờ chuyển khoản" && Model.Status != "Đã hủy")
+            {
+                <form asp-action="ConfirmPayment" method="post">
+                    <input type="hidden" name="id" value="@Model.Id">
+                    <label>Mã giao dịch<input name="transactionCode" maxlength="80"></label>
+                    <button class="button button-dark full">Xác nhận đã nhận tiền</button>
+                </form>
+            }
+        </aside>
+    </div>
+</section>

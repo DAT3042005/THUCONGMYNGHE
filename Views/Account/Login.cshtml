@@ -1,0 +1,3 @@
+@model LoginInput
+@{ViewData["Title"]="Đăng nhập";}
+<section class="page-wrap auth-wrap"><div class="eyebrow">CHÀO MỪNG BẠN TRỞ LẠI</div><h1 class="page-title">Đăng nhập <em>Mộc Việt</em></h1><form class="checkout-form auth-form" asp-action="Login" method="post"><div asp-validation-summary="All" class="form-error"></div><label>Email<input asp-for="Email" autocomplete="username"></label><label>Mật khẩu<input asp-for="Password" autocomplete="current-password"></label><input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl"><button class="button button-dark">Đăng nhập</button><p>Chưa có tài khoản? <a asp-action="Register">Tạo tài khoản</a></p></form></section>
