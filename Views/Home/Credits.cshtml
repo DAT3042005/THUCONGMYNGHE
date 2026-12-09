@@ -1,0 +1,5 @@
+@model IReadOnlyList<ImageCredit>
+@{ViewData["Title"]="Nguồn ảnh";}
+<section class="page-wrap admin-page"><div class="eyebrow">GHI NGUỒN</div><h1 class="page-title">Nguồn <em>hình ảnh</em></h1>
+<p class="muted">Ảnh minh họa các sản phẩm dưới đây được lấy từ Wikimedia Commons theo giấy phép tự do; ảnh có thể đã được thu nhỏ. Bấm vào tên tệp để xem trang gốc.</p>
+<div class="table-wrap"><table><thead><tr><th>Ảnh</th><th>Tệp gốc</th><th>Tác giả</th><th>Giấy phép</th></tr></thead><tbody>@foreach(var c in Model){<tr><td class="table-product"><img src="/images/catalog/@c.File" alt=""></td><td><a href="@c.Source" target="_blank" rel="noopener">@c.Title.Replace("File:","")</a></td><td>@c.Author</td><td>@if(!string.IsNullOrEmpty(c.LicenseUrl)){<a href="@c.LicenseUrl" target="_blank" rel="noopener">@c.License</a>}else{@c.License}</td></tr>}</tbody></table></div></section>
