@@ -1,0 +1,45 @@
+@model CustomerOrder
+@{
+    if (Model.Status != "Đã giao") { return; }
+    var reviewable = ViewBag.ReviewableIds as HashSet<int> ?? [];
+    var mine = ViewBag.MyReviews as Dictionary<int, ProductReview> ?? [];
+    var returnUrl = Url.Action("Details", "Cart", new { code = Model.Code }) + "#danh-gia";
+    static string Stars(int n) => new string('★', n) + new string('☆', 5 - n);
+}
+<section class="order-reviews" id="danh-gia">
+    <h2 class="admin-heading">Đánh giá <em>sản phẩm đã nhận</em></h2>
+    <p class="muted">Đánh giá của bạn sẽ hiện ngay trên trang sản phẩm để khách khác tham khảo.</p>
+    <div class="order-review-list">
+    @foreach (var item in Model.Items.GroupBy(i => i.ProductId).Select(g => g.First()))
+    {
+        mine.TryGetValue(item.ProductId, out var review);
+        <article class="order-review">
+            <div class="order-review-head">
+                <a asp-controller="Shop" asp-action="Product" asp-route-id="@item.ProductId">@item.ProductName</a>
+                @if (review is not null) { <span class="stars" title="@review.Rating sao">@Stars(review.Rating)</span> }
+            </div>
+            @if (!reviewable.Contains(item.ProductId))
+            {
+                <p class="muted">Sản phẩm này đã ngừng bán nên không thể đánh giá.</p>
+            }
+            else
+            {
+                if (review is not null) { <p class="order-review-text">“@review.Comment”</p> }
+                <details open="@(review is null)">
+                    <summary>@(review is null ? "Viết đánh giá" : "Sửa đánh giá")</summary>
+                    <form class="checkout-form review-form" asp-controller="Shop" asp-action="Review" asp-route-id="@item.ProductId" asp-route-returnUrl="@returnUrl" method="post">
+                        <div class="star-input" role="radiogroup" aria-label="Số sao cho @item.ProductName">
+                            @for (var i = 5; i >= 1; i--)
+                            {
+                                <input type="radio" id="star-@(item.ProductId)-@i" name="Rating" value="@i" checked="@((review?.Rating ?? 5) == i)"><label for="star-@(item.ProductId)-@i" title="@i sao">★</label>
+                            }
+                        </div>
+                        <label>Nhận xét<textarea name="Comment" maxlength="1000" minlength="5" required placeholder="Sản phẩm có đúng mô tả không? Chất lượng, đóng gói thế nào?">@review?.Comment</textarea></label>
+                        <button class="button button-dark">@(review is null ? "Gửi đánh giá" : "Lưu đánh giá")</button>
+                    </form>
+                </details>
+            }
+        </article>
+    }
+    </div>
+</section>

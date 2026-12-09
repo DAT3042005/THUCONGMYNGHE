@@ -20,6 +20,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<ProductReview> Reviews => Set<ProductReview>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -38,5 +39,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         b.Entity<OrderItem>().HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Payment>().HasIndex(x => x.OrderId).IsUnique();
         b.Entity<Shipment>().HasIndex(x => x.OrderId).IsUnique();
+        b.Entity<ProductReview>().ToTable("ProductReviews");
+        b.Entity<ProductReview>().HasIndex(x => new { x.ProductId, x.UserId }).IsUnique();
+        b.Entity<ProductReview>().HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<ProductReview>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
     }
 }

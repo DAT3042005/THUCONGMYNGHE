@@ -1,13 +1,17 @@
 @model CustomerOrder
+@using ThuCongMyNghe.Data
 @{
     ViewData["Title"] = "Chi tiết đơn hàng";
-    var allowedStatuses = (string[])ViewBag.AllowedStatuses;
+    var options = OrderWorkflow.All.Select(s => (Status: s, Reason: OrderWorkflow.BlockReason(Model, s))).ToList();
+    var canChange = options.Any(o => o.Reason is null);
+    var stepIndex = Array.IndexOf(OrderWorkflow.Flow, Model.Status);
     var subtotal = Model.Items.Sum(x => x.UnitPrice * x.Quantity);
 }
 <section class="page-wrap admin-page">
     <a class="back-link" asp-action="Orders">← Danh sách đơn</a>
     <div class="eyebrow">ĐƠN HÀNG · @Model.Code</div>
     <h1 class="page-title">@Model.Customer.FullName <em>· @Model.Status</em></h1>
+    <p class="muted">Đặt lúc @Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @Model.Customer.Email <button type="button" class="text-link" onclick="window.print()">In phiếu đơn hàng</button></p>
     <div class="cart-layout">
         <div>
             <article class="order-card">
@@ -19,19 +23,39 @@
                 <div class="order-line"><span>Tiền hàng</span><b>@subtotal.ToString("N0")₫</b></div>
                 <div class="order-line"><span>Phí giao hàng</span><b>@Model.Shipment?.Fee.ToString("N0")₫</b></div>
                 <hr><div class="summary-total"><span>Tổng thanh toán</span><b>@Model.Total.ToString("N0")₫</b></div>
+                @if (!string.IsNullOrWhiteSpace(Model.Note)) { <h3>Ghi chú của khách</h3><p>@Model.Note</p> }
             </article>
 
-            @if (allowedStatuses.Length > 0)
-            {
-                <article class="order-card staff-action">
-                    <h3>Cập nhật trạng thái</h3>
-                    <form asp-action="UpdateStatus" method="post">
+            <article class="order-card staff-action">
+                <h3>Trạng thái đơn hàng</h3>
+                @if (Model.Status == OrderWorkflow.Cancelled)
+                {
+                    <p class="status-cancelled status-banner">Đơn đã hủy — tồn kho đã được hoàn lại.</p>
+                }
+                else
+                {
+                    <ol class="order-steps">@for (var i = 0; i < OrderWorkflow.Flow.Length; i++){<li class="@(i <= stepIndex ? "done" : "")">@OrderWorkflow.Flow[i]</li>}</ol>
+                }
+                @if (canChange)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="status-picker">
                         <input type="hidden" name="id" value="@Model.Id">
-                        <select name="status">@foreach (var status in allowedStatuses){<option value="@status">@status</option>}</select>
-                        <button class="button button-dark">Lưu trạng thái</button>
+                        @foreach (var (status, reason) in options)
+                        {
+                            var current = status == Model.Status;
+                            <label class="status-option@(current ? " current" : "")@(reason is not null ? " disabled" : "")@(status == OrderWorkflow.Cancelled ? " danger" : "")">
+                                <input type="radio" name="status" value="@status" disabled="@(reason is not null)" required>
+                                <span><b>@status</b><small>@(reason ?? OrderWorkflow.Hints[status])</small></span>
+                            </label>
+                        }
+                        <button class="button button-dark" onclick="const s=this.form.querySelector(&quot;input[name=status]:checked&quot;);return !s||s.value!==&quot;@OrderWorkflow.Cancelled&quot;||confirm(&quot;Hủy đơn này và hoàn lại tồn kho?&quot;)">Lưu trạng thái</button>
                     </form>
-                </article>
-            }
+                }
+                else if (Model.Status != OrderWorkflow.Cancelled)
+                {
+                    <p class="muted">Đơn đã hoàn tất, không còn thay đổi trạng thái được.</p>
+                }
+            </article>
 
             <article class="order-card staff-action">
                 <h3>Giao hàng</h3>

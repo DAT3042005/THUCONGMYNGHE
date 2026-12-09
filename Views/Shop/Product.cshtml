@@ -1,3 +1,27 @@
-@model Product
-@{ ViewData["Title"]=Model.Name;var image=Model.Images.OrderByDescending(x=>x.IsPrimary).FirstOrDefault()?.Path??"/images/hero-thu-cong.jpg"; }
-<div class="page-wrap"><a class="back-link" asp-action="Index">← Tiếp tục khám phá</a><div class="detail-grid"><div><div class="detail-image"><img src="@image" alt="@Model.Name"></div><div class="image-gallery">@foreach(var photo in Model.Images.OrderByDescending(x=>x.IsPrimary)){<img src="@photo.Path" alt="@Model.Name">}</div></div><div class="detail-info"><div class="eyebrow">@Model.Category.Name · LÀM THỦ CÔNG</div><h1>@Model.Name</h1><div class="detail-price">@Model.Price.ToString("N0")₫</div><p>@Model.Description</p><div class="specs"><div><span>Chất liệu</span><b>@string.Join(", ",Model.Materials.Select(x=>x.Material.Name))</b></div><div><span>Mục đích</span><b>@string.Join(", ",Model.Purposes.Select(x=>x.Purpose.Name))</b></div><div><span>Kích thước</span><b>@(Model.Size??"Đang cập nhật")</b></div><div><span>Tình trạng</span><b>@(Model.Stock>0?$"{Model.Stock} sản phẩm sẵn có":"Tạm hết hàng")</b></div></div><form class="detail-buy" asp-controller="Cart" asp-action="Add" method="post"><input type="hidden" name="id" value="@Model.Id"><input type="number" name="qty" value="1" min="1" max="@Math.Max(1,Model.Stock)" disabled="@(Model.Stock==0)"><button class="button button-dark" disabled="@(Model.Stock==0)">Thêm vào giỏ hàng ↗</button></form><div class="shipping-note">✦ Gói quà miễn phí · Đổi trả trong 7 ngày</div></div></div></div>
+@model ProductDetailViewModel
+@{
+    var p = Model.Product;
+    ViewData["Title"] = p.Name;
+    var photos = p.Images.OrderByDescending(x => x.IsPrimary).ThenBy(x => x.SortOrder).ToList();
+    var image = photos.FirstOrDefault()?.Path ?? "/images/hero-thu-cong.jpg";
+    string Stars(double value) => new string('★', (int)Math.Round(value)) + new string('☆', 5 - (int)Math.Round(value));
+}
+<div class="page-wrap"><a class="back-link" asp-action="Index">← Tiếp tục khám phá</a>
+<div class="detail-grid"><div><div class="detail-image"><img id="main-photo" src="@image" alt="@p.Name"></div>@if(photos.Count>1){<div class="image-gallery">@foreach(var photo in photos){<button type="button" class="thumb@(photo.Path==image?" active":"")" data-photo="@photo.Path" aria-label="Xem ảnh"><img src="@photo.Path" alt="@p.Name"></button>}</div>}</div>
+<div class="detail-info"><div class="eyebrow">@p.Category.Name · LÀM THỦ CÔNG</div><h1>@p.Name</h1>
+@if(Model.AverageRating is { } avg){<a class="rating-line" href="#danh-gia"><span class="stars">@Stars(avg)</span> @avg.ToString("0.0") · @Model.Reviews.Count đánh giá</a>}
+<div class="detail-price">@p.Price.ToString("N0")₫</div><p>@p.Description</p>
+<div class="specs"><div><span>Chất liệu</span><b>@string.Join(", ",p.Materials.Select(x=>x.Material.Name))</b></div><div><span>Mục đích</span><b>@string.Join(", ",p.Purposes.Select(x=>x.Purpose.Name))</b></div><div><span>Kích thước</span><b>@(p.Size??"Đang cập nhật")</b></div>@if(p.Weight is not null){<div><span>Khối lượng</span><b>@p.Weight.Value.ToString("0.##") kg</b></div>}<div><span>Xuất xứ</span><b>@(p.Origin??"Việt Nam")</b></div><div><span>Tình trạng</span><b>@(p.Stock>0?$"{p.Stock} sản phẩm sẵn có":"Tạm hết hàng")</b></div></div>
+<form class="detail-buy" asp-controller="Cart" asp-action="Add" method="post"><input type="hidden" name="id" value="@p.Id"><input type="number" name="qty" value="1" min="1" max="@Math.Max(1,Math.Min(20,p.Stock))" disabled="@(p.Stock==0)" aria-label="Số lượng"><button class="button button-dark" disabled="@(p.Stock==0)">@(p.Stock==0?"Tạm hết hàng":"Thêm vào giỏ hàng ↗")</button></form>
+<div class="shipping-note">✦ Miễn phí giao hàng cho đơn từ @ShopRules.FreeShippingThreshold.ToString("N0")₫ · Gói quà miễn phí · Đổi trả trong 7 ngày</div></div></div>
+
+<section class="reviews" id="danh-gia"><h2 class="admin-heading">Đánh giá <em>từ khách hàng</em></h2>
+@if(Model.ReviewOrderCode is { } reviewCode){<div class="review-cta"><p>@(Model.HasReviewed?"Bạn đã đánh giá sản phẩm này.":"Bạn đã nhận sản phẩm này — hãy chia sẻ cảm nhận nhé!")</p><a class="button button-dark" href="@Url.Action("Details","Cart",new{code=reviewCode})#danh-gia">@(Model.HasReviewed?"Sửa đánh giá trong đơn hàng":"Viết đánh giá trong đơn hàng") ↗</a></div>}
+else if(User.Identity?.IsAuthenticated==true){<p class="muted">Bạn có thể đánh giá sau khi đơn hàng có sản phẩm này được giao thành công — ngay tại trang đơn hàng.</p>}
+else{<p class="muted"><a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Product", new { id = p.Id })">Đăng nhập</a> để đánh giá sản phẩm bạn đã mua.</p>}
+@if(Model.Reviews.Count==0){<p class="muted">Chưa có đánh giá nào cho sản phẩm này.</p>}
+else{<div class="review-list">@foreach(var r in Model.Reviews){<article class="review"><div class="review-head"><b>@r.User.FullName</b><span class="stars">@Stars(r.Rating)</span><small>@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</small></div><p>@r.Comment</p></article>}</div>}
+</section>
+
+@if(Model.Related.Count>0){<section class="related"><h2 class="admin-heading">Có thể bạn <em>cũng thích</em></h2><div class="product-grid related-grid">@foreach(var r in Model.Related){var img=r.Images.OrderByDescending(x=>x.IsPrimary).FirstOrDefault()?.Path??"/images/hero-thu-cong.jpg";<article class="product-card"><a asp-action="Product" asp-route-id="@r.Id" class="product-photo"><img src="@img" alt="@r.Name" loading="lazy"><span class="badge">@r.Category.Name</span></a><a class="product-name" asp-action="Product" asp-route-id="@r.Id">@r.Name</a><div class="product-bottom"><strong>@r.Price.ToString("N0")₫</strong><span class="muted">@(r.Stock>0?$"Còn {r.Stock}":"Hết hàng")</span></div></article>}</div></section>}
+</div>

@@ -9,13 +9,11 @@ namespace ThuCongMyNghe.Controllers;
 [Authorize(Roles = "Admin,Employee")]
 public sealed class StaffController(ApplicationDbContext db) : Controller
 {
-    private static readonly string[] Statuses = ["Chờ xác nhận", "Đang chuẩn bị", "Đang giao", "Đã giao", "Đã hủy"];
-
     public async Task<IActionResult> Orders(string? q, string? status)
     {
         var query = db.Orders.Include(x => x.Customer).Include(x => x.Payment).Include(x => x.Shipment).AsQueryable();
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x => x.Code.Contains(q) || x.Customer.FullName.Contains(q) || x.Shipment!.Phone.Contains(q));
-        if (!string.IsNullOrWhiteSpace(status) && Statuses.Contains(status)) query = query.Where(x => x.Status == status);
+        if (!string.IsNullOrWhiteSpace(status) && OrderWorkflow.All.Contains(status)) query = query.Where(x => x.Status == status);
         ViewBag.Query = q; ViewBag.Status = status;
         return View(await query.OrderByDescending(x => x.CreatedAt).ToListAsync());
     }
@@ -23,70 +21,43 @@ public sealed class StaffController(ApplicationDbContext db) : Controller
     public async Task<IActionResult> Details(int id)
     {
         var order = await db.Orders.Include(x => x.Customer).Include(x => x.Items).Include(x => x.Payment).Include(x => x.Shipment).FirstOrDefaultAsync(x => x.Id == id);
-        ViewBag.AllowedStatuses = order?.Status switch
-        {
-            "Chờ xác nhận" => new[] { "Đang chuẩn bị", "Đã hủy" },
-            "Đang chuẩn bị" => new[] { "Đang giao", "Đã hủy" },
-            "Đang giao" => new[] { "Đã giao" },
-            _ => Array.Empty<string>()
-        };
         return order is null ? NotFound() : View(order);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateStatus(int id, string status)
     {
-        if (!Statuses.Contains(status)) return BadRequest();
+        if (!OrderWorkflow.All.Contains(status)) return BadRequest();
         var order = await db.Orders.Include(x => x.Shipment).Include(x => x.Payment).Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id);
         if (order is null) return NotFound();
-        if (!CanTransition(order.Status, status))
+        if (OrderWorkflow.BlockReason(order, status) is { } reason)
         {
-            TempData["Error"] = $"Không thể chuyển đơn từ “{order.Status}” sang “{status}”.";
+            TempData["Error"] = $"Không thể chuyển đơn từ “{order.Status}” sang “{status}”: {reason.ToLowerInvariant()}.";
             return RedirectToAction(nameof(Details), new { id });
         }
-        if (status == "Đang chuẩn bị" && order.Payment?.Method == "BankTransfer" && order.Payment.Status != "Đã thanh toán")
+        if (status == OrderWorkflow.Cancelled)
         {
-            TempData["Error"] = "Cần xác nhận chuyển khoản trước khi chuẩn bị đơn.";
+            await OrderOperations.CancelAsync(db, order);
+            await db.SaveChangesAsync();
+            TempData["Notice"] = "Đã hủy đơn hàng và hoàn lại tồn kho.";
             return RedirectToAction(nameof(Details), new { id });
-        }
-        if (status == "Đã hủy")
-        {
-            if (order.Payment?.Status == "Đã thanh toán")
-            {
-                TempData["Error"] = "Đơn đã thanh toán cần được hoàn tiền trước khi hủy.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-            foreach (var item in order.Items)
-            {
-                var product = await db.Products.FindAsync(item.ProductId);
-                if (product is not null) product.Stock += item.Quantity;
-            }
         }
 
         order.Status = status;
         if (order.Shipment is not null)
         {
-            order.Shipment.Status = status switch
-            {
-                "Đang chuẩn bị" => "Đang chuẩn bị",
-                "Đang giao" => "Đang giao",
-                "Đã giao" => "Đã giao",
-                "Đã hủy" => "Đã hủy",
-                _ => "Chờ lấy hàng"
-            };
-            if (status == "Đang giao") order.Shipment.SentAt = DateTime.UtcNow;
-            if (status == "Đã giao")
-            {
-                order.Shipment.DeliveredAt = DateTime.UtcNow;
-                if (order.Payment?.Method == "COD")
-                {
-                    order.Payment.Status = "Đã thanh toán";
-                    order.Payment.PaidAt = DateTime.UtcNow;
-                }
-            }
+            order.Shipment.Status = status;
+            // Có thể bỏ qua bước: chuyển thẳng sang Đã giao vẫn ghi ngày gửi.
+            if (status is OrderWorkflow.Shipping or OrderWorkflow.Delivered) order.Shipment.SentAt ??= DateTime.UtcNow;
+            if (status == OrderWorkflow.Delivered) order.Shipment.DeliveredAt = DateTime.UtcNow;
+        }
+        if (status == OrderWorkflow.Delivered && order.Payment is { Method: "COD" } payment && payment.Status != "Đã thanh toán")
+        {
+            payment.Status = "Đã thanh toán";
+            payment.PaidAt = DateTime.UtcNow;
         }
         await db.SaveChangesAsync();
-        TempData["Notice"] = "Đã cập nhật trạng thái đơn hàng.";
+        TempData["Notice"] = $"Đã chuyển đơn sang “{status}”.";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -130,11 +101,4 @@ public sealed class StaffController(ApplicationDbContext db) : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private static bool CanTransition(string current, string next) => current switch
-    {
-        "Chờ xác nhận" => next is "Đang chuẩn bị" or "Đã hủy",
-        "Đang chuẩn bị" => next is "Đang giao" or "Đã hủy",
-        "Đang giao" => next == "Đã giao",
-        _ => false
-    };
 }
