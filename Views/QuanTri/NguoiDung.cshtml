@@ -1,0 +1,143 @@
+@model IReadOnlyList<ApplicationUser>
+@{
+    ViewData["Title"] = "Tài khoản và vai trò";
+    var roles = (IReadOnlyList<string>)ViewBag.Roles;
+    var userRoles = (Dictionary<string, string>)ViewBag.UserRoles;
+    var me = ViewBag.CurrentUserId as string;
+    var newUser = (CreateUserInput)ViewBag.NewUser;
+    var roleDescriptions = (Dictionary<string, string>)ViewBag.RoleDescriptions;
+    var roleNames = new Dictionary<string, string>
+    {
+        ["Admin"] = "Quản trị",
+        ["Employee"] = "Nhân viên",
+        ["Customer"] = "Khách hàng",
+    };
+}
+
+<section class="page-wrap admin-page">
+    <a class="back-link" asp-action="Index">← Bảng điều khiển</a>
+    <h1 class="page-title">Tài khoản <em>& vai trò</em></h1>
+
+    @* Form tạo tài khoản mới (bấm để mở ra) *@
+    <details class="create-user" open="@(TempData["Error"] is not null)">
+        <summary class="button button-dark">+ Tạo tài khoản mới</summary>
+        <form class="admin-add-form" asp-action="TaoNguoiDung" method="post">
+            <input name="FullName" value="@newUser.FullName" required maxlength="100" placeholder="Họ và tên">
+            <input name="Email" value="@newUser.Email" type="email" required placeholder="Email">
+            <input name="Phone" value="@newUser.Phone" required placeholder="Số điện thoại">
+            <input name="Password" type="password" required minlength="8" placeholder="Mật khẩu ban đầu" autocomplete="new-password">
+            <select name="Role">
+                @foreach (var r in new[] { "Employee", "Customer", "Admin" })
+                {
+                    <option value="@r" selected="@(newUser.Role == r)">@roleNames[r]</option>
+                }
+            </select>
+            <input name="Position" value="@newUser.Position" maxlength="50" placeholder="Chức vụ (nếu là nhân viên)">
+            <button class="button button-dark">Tạo tài khoản</button>
+        </form>
+    </details>
+
+    @* Mô tả vai trò lấy từ bảng VAI_TRO (cột MoTaVaiTro) *@
+    <p class="muted">
+        @foreach (var r in roleNames)
+        {
+            <span><b>@r.Key</b> (@r.Value): @roleDescriptions.GetValueOrDefault(r.Key) · </span>
+        }
+    </p>
+
+    @* Thanh lọc *@
+    <form class="admin-toolbar" method="get">
+        <input name="q" value="@ViewBag.Query" placeholder="Tên, email hoặc điện thoại">
+        <select name="role">
+            <option value="">Mọi vai trò</option>
+            @foreach (var r in roleNames)
+            {
+                <option value="@r.Key" selected="@(ViewBag.Role as string == r.Key)">@r.Value</option>
+            }
+        </select>
+        <button class="button button-outline">Lọc</button>
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Người dùng</th>
+                    <th>Email</th>
+                    <th>Điện thoại</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th>Hồ sơ nhân viên / khách hàng</th>
+                    <th>Đổi vai trò</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    var locked = u.LockoutEnd > DateTimeOffset.UtcNow;
+                    <tr>
+                        <td>@u.FullName @if (u.Id == me) {<small class="muted">(bạn)</small>}</td>
+                        <td>@u.Email</td>
+                        <td>@u.PhoneNumber</td>
+                        <td>@userRoles.GetValueOrDefault(u.Id)</td>
+                        @* TrangThaiTK; khóa tạm do đăng nhập sai nhiều lần thì ghi Tạm khóa *@
+                        <td class="@(locked ? "text-danger" : "")">@(locked && u.AccountStatus == AccountStatuses.Active ? "Tạm khóa" : u.AccountStatus)</td>
+                        <td>
+                            @if (u.Staff is { } staff)
+                            {
+                                @* NHAN_VIEN: chức vụ, ngày vào làm, trạng thái làm việc *@
+                                <form class="inline-form" asp-action="SuaNhanVien" method="post">
+                                    <input type="hidden" name="userId" value="@u.Id">
+                                    <input name="position" value="@staff.Position" required maxlength="50" title="Chức vụ">
+                                    <select name="workStatus" title="Trạng thái làm việc">
+                                        @foreach (var s in QuanTriController.WorkStatuses)
+                                        {
+                                            <option selected="@(s == staff.WorkStatus)">@s</option>
+                                        }
+                                    </select>
+                                    <button class="button button-outline">Lưu</button>
+                                </form>
+                                <small class="muted">Vào làm @staff.HiredAt.ToString("dd/MM/yyyy")</small>
+                            }
+                            @if (u.Customer is { } customer)
+                            {
+                                @* KHACH_HANG: ngày đăng ký, ngày sinh, giới tính *@
+                                var info = new List<string>
+                                {
+                                    "Khách hàng từ " + customer.RegisteredAt.ToLocalTime().ToString("dd/MM/yyyy"),
+                                };
+                                if (customer.Gender is not null)
+                                    info.Add(customer.Gender);
+                                if (customer.DateOfBirth is { } dob)
+                                    info.Add("sinh " + dob.ToString("dd/MM/yyyy"));
+                                <small class="muted">@string.Join(" · ", info)</small>
+                            }
+                        </td>
+                        <td>
+                            <form class="inline-form" asp-action="DatVaiTro" method="post">
+                                <input type="hidden" name="userId" value="@u.Id">
+                                <select name="role">
+                                    @foreach (var role in roles)
+                                    {
+                                        <option selected="@(role == userRoles.GetValueOrDefault(u.Id))">@role</option>
+                                    }
+                                </select>
+                                <button class="button button-outline">Cập nhật</button>
+                            </form>
+                        </td>
+                        <td>
+                            @if (u.Id != me)
+                            {
+                                <form class="inline-form" asp-action="KhoaTaiKhoan" method="post" onsubmit="return confirm('@(locked ? "Mở khóa" : "Khóa") tài khoản này?')">
+                                    <input type="hidden" name="userId" value="@u.Id">
+                                    <button class="@(locked ? "text-link" : "danger-link")">@(locked ? "Mở khóa" : "Khóa")</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

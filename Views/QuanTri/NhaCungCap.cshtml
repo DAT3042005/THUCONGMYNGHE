@@ -1,0 +1,97 @@
+@model IReadOnlyList<Supplier>
+@{
+    ViewData["Title"] = "Nhà cung cấp";
+    var countries = (List<Country>)ViewBag.Countries;
+    var provinces = (List<Province>)ViewBag.Provinces;
+    var vietNamId = countries.FirstOrDefault(c => c.IsoCode == "VN")?.Id;
+}
+
+<section class="page-wrap admin-page">
+    <h1 class="page-title">Nhà <em>cung cấp</em></h1>
+    <p class="muted">Mỗi nhà cung cấp thuộc một quốc gia (QUOC_GIA) và có thể đặt tại một phường/xã (PHUONG_XA).</p>
+
+    @* Form thêm nhà cung cấp *@
+    <form class="admin-add-form suppliers-form" asp-action="ThemNhaCungCap" method="post">
+        <input name="Name" required maxlength="100" placeholder="Tên nhà cung cấp">
+        <input name="Email" type="email" maxlength="100" placeholder="Email">
+        <input name="Phone" maxlength="20" placeholder="Điện thoại">
+        <select name="CountryId" required>
+            @foreach (var c in countries)
+            {
+                <option value="@c.Id" selected="@(c.Id == vietNamId)">@c.Name</option>
+            }
+        </select>
+        <select name="WardId">
+            <option value="">-- Phường/xã (không bắt buộc) --</option>
+            @foreach (var p in provinces)
+            {
+                <optgroup label="@p.FullName">
+                    @foreach (var w in p.Wards.OrderBy(w => w.Name))
+                    {
+                        <option value="@w.Id">@w.FullName</option>
+                    }
+                </optgroup>
+            }
+        </select>
+        <input name="Address" maxlength="255" placeholder="Số nhà, tên đường">
+        <input name="Note" maxlength="255" placeholder="Ghi chú">
+        <button class="button button-dark">Thêm</button>
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nhà cung cấp</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var x in Model)
+                {
+                    <tr>
+                        <td colspan="2">
+                            @* Địa chỉ đầy đủ: số nhà, phường/xã, tỉnh/thành · quốc gia *@
+                            <p class="muted supplier-address">
+                                <b>@x.Name</b> · @AddressText.Join(x.Address, x.Ward) · @x.Country.Name
+                            </p>
+                            <div class="editable-row supplier-row">
+                                <form asp-action="SuaNhaCungCap" method="post">
+                                    <input type="hidden" name="id" value="@x.Id">
+                                    <input name="Name" value="@x.Name" required maxlength="100" placeholder="Tên">
+                                    <input name="Email" type="email" value="@x.Email" maxlength="100" placeholder="Email">
+                                    <input name="Phone" value="@x.Phone" maxlength="20" placeholder="Điện thoại">
+                                    <select name="CountryId" required>
+                                        @foreach (var c in countries)
+                                        {
+                                            <option value="@c.Id" selected="@(c.Id == x.CountryId)">@c.Name</option>
+                                        }
+                                    </select>
+                                    <select name="WardId">
+                                        <option value="">-- Phường/xã --</option>
+                                        @foreach (var p in provinces)
+                                        {
+                                            <optgroup label="@p.FullName">
+                                                @foreach (var w in p.Wards.OrderBy(w => w.Name))
+                                                {
+                                                    <option value="@w.Id" selected="@(w.Id == x.WardId)">@w.FullName</option>
+                                                }
+                                            </optgroup>
+                                        }
+                                    </select>
+                                    <input name="Address" value="@x.Address" maxlength="255" placeholder="Số nhà, tên đường">
+                                    <input name="Note" value="@x.Note" maxlength="255" placeholder="Ghi chú">
+                                    <button class="button button-outline">Lưu</button>
+                                </form>
+                                <form asp-action="XoaNhaCungCap" method="post">
+                                    <input type="hidden" name="id" value="@x.Id">
+                                    <button class="danger-link">Xóa</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

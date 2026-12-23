@@ -1,0 +1,52 @@
+@model IReadOnlyList<Country>
+@{
+    ViewData["Title"] = "Quốc gia";
+    var counts = (Dictionary<int, int>)ViewBag.Counts;
+}
+
+<section class="page-wrap admin-page">
+    <a class="back-link" asp-action="Index">← Bảng điều khiển</a>
+    <h1 class="page-title">Quốc <em>gia</em></h1>
+    <p class="muted">Bảng QUOC_GIA: mỗi nhà cung cấp thuộc một quốc gia.</p>
+
+    @* Form thêm quốc gia *@
+    <form class="admin-add-form" asp-action="ThemQuocGia" method="post">
+        <input name="name" required maxlength="100" placeholder="Tên quốc gia">
+        <input name="isoCode" maxlength="10" placeholder="Mã ISO (ví dụ: VN)">
+        <button class="button button-dark">Thêm quốc gia</button>
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Tên quốc gia · mã ISO</th>
+                    <th>Nhà cung cấp</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var x in Model)
+                {
+                    <tr>
+                        <td colspan="3">
+                            <div class="editable-row">
+                                <form asp-action="SuaQuocGia" method="post">
+                                    <input type="hidden" name="id" value="@x.Id">
+                                    <input name="name" value="@x.Name" required maxlength="100">
+                                    <input name="isoCode" value="@x.IsoCode" maxlength="10" placeholder="Mã ISO">
+                                    <small class="muted">@counts.GetValueOrDefault(x.Id) nhà cung cấp</small>
+                                    <button class="button button-outline">Lưu</button>
+                                </form>
+                                <form asp-action="XoaQuocGia" method="post">
+                                    <input type="hidden" name="id" value="@x.Id">
+                                    <button class="danger-link">Xóa</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

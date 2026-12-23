@@ -1,0 +1,112 @@
+@model IReadOnlyList<CustomerOrder>
+@{
+    ViewData["Title"] = "Quản trị";
+    var lowStock = (IReadOnlyList<Product>)ViewBag.LowStockItems;
+}
+
+<section class="page-wrap admin-page">
+    <div class="eyebrow">BẢNG ĐIỀU KHIỂN</div>
+    <h1 class="page-title">Quản trị <em>Mộc Việt</em></h1>
+
+    @* Các link tới trang quản lý *@
+    <div class="admin-links">
+        <a asp-action="DanhSachSanPham">Sản phẩm</a>
+        <a asp-action="NhomSanPham">Nhóm sản phẩm</a>
+        <a asp-action="ChatLieu">Chất liệu</a>
+        <a asp-action="MucDichSuDung">Mục đích</a>
+        <a asp-action="NhaCungCap">Nhà cung cấp</a>
+        <a asp-action="NguoiDung">Tài khoản & vai trò</a>
+        <a asp-action="TinhThanh">Tỉnh/thành & phường/xã</a>
+        <a asp-action="QuocGia">Quốc gia</a>
+        <a asp-action="PhuongThucThanhToan">Phương thức thanh toán</a>
+        <a asp-action="BaoCao">Thống kê / in</a>
+        <a asp-controller="NhanVien" asp-action="DonHang">Xử lý đơn hàng</a>
+    </div>
+
+    @* Các ô số liệu tổng quan *@
+    <div class="stats-grid">
+        <div>
+            <span>Sản phẩm</span>
+            <b>@ViewBag.Products</b>
+        </div>
+        <div>
+            <span>Tổng đơn hàng</span>
+            <b>@ViewBag.Orders</b>
+        </div>
+        <div>
+            <span>Đơn chờ xử lý</span>
+            <b><a asp-controller="NhanVien" asp-action="DonHang" asp-route-status="Chờ xác nhận">@ViewBag.Pending</a></b>
+        </div>
+        <div>
+            <span>Doanh thu đã thanh toán</span>
+            <b>@(((decimal)ViewBag.Revenue).ToString("N0"))₫</b>
+        </div>
+        <div>
+            <span>Sắp hết hàng (&lt; @QuanTriController.LowStockThreshold)</span>
+            <b><a asp-action="DanhSachSanPham" asp-route-lowStock="true">@ViewBag.LowStock</a></b>
+        </div>
+        <div>
+            <span>Khách hàng</span>
+            <b>@ViewBag.Customers</b>
+        </div>
+        <div>
+            <span>Nhân viên đang làm</span>
+            <b>@ViewBag.Staff</b>
+        </div>
+    </div>
+
+    @if (lowStock.Count > 0)
+    {
+        <h2 class="admin-heading">Cần nhập thêm hàng</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th>Tồn kho</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in lowStock)
+                    {
+                        <tr>
+                            <td>@p.Name</td>
+                            <td class="@(p.Stock == 0 ? "text-danger" : "")">@p.Stock</td>
+                            <td><a asp-action="SanPham" asp-route-id="@p.Id">Cập nhật</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <h2 class="admin-heading">Đơn hàng gần đây</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Ngày đặt</th>
+                    <th>Trạng thái</th>
+                    <th>Tổng tiền</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model)
+                {
+                    <tr>
+                        <td>@o.DisplayCode</td>
+                        <td>@o.Customer.User.FullName</td>
+                        <td>@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@o.Status</td>
+                        <td>@o.Total.ToString("N0")₫</td>
+                        <td><a asp-controller="NhanVien" asp-action="ChiTietDonHang" asp-route-id="@o.Id">Chi tiết</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
