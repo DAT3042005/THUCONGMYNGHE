@@ -1,0 +1,49 @@
+@model ProfileInput
+@{
+    ViewData["Title"] = "Tài khoản";
+}
+
+<section class="page-wrap auth-wrap">
+    <div class="eyebrow">THÔNG TIN CÁ NHÂN</div>
+    <h1 class="page-title">Tài khoản <em>của bạn</em></h1>
+
+    <form class="checkout-form auth-form" asp-action="HoSo" method="post">
+        <div asp-validation-summary="All" class="form-error"></div>
+        <label>
+            Email
+            <input value="@ViewBag.Email" disabled>
+        </label>
+        <label>
+            Họ và tên
+            <input asp-for="FullName">
+        </label>
+        <label>
+            Số điện thoại
+            <input asp-for="Phone" type="tel">
+        </label>
+        @* Ngày sinh, giới tính: chỉ tài khoản khách hàng (bảng KHACH_HANG) mới có *@
+        @if (ViewBag.IsCustomer == true)
+        {
+            <div class="form-two">
+                <label>
+                    Ngày sinh
+                    <input asp-for="DateOfBirth" type="date">
+                </label>
+                <label>
+                    Giới tính
+                    <select asp-for="Gender">
+                        <option value="">-- Không chọn --</option>
+                        <option>Nam</option>
+                        <option>Nữ</option>
+                        <option>Khác</option>
+                    </select>
+                </label>
+            </div>
+        }
+        <button class="button button-dark">Lưu thông tin</button>
+        <div class="profile-links">
+            <a asp-controller="GioHang" asp-action="DonHang">Theo dõi đơn hàng →</a>
+            <a asp-action="DoiMatKhau">Đổi mật khẩu →</a>
+        </div>
+    </form>
+</section>

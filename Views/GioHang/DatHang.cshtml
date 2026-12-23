@@ -1,0 +1,127 @@
+@model CheckoutViewModel
+@{
+    ViewData["Title"] = "Đặt hàng";
+}
+
+<section class="page-wrap checkout-page">
+    <div class="eyebrow">MỘC VIỆT / ĐẶT HÀNG</div>
+    <h1 class="page-title">Thông tin <em>giao hàng</em></h1>
+
+    <div class="cart-layout">
+        @* Bên trái: form thông tin người nhận *@
+        <form class="checkout-form" asp-action="DatHang" method="post">
+            <h2>Thông tin người nhận</h2>
+            <div asp-validation-summary="All" class="form-error"></div>
+            <label>
+                Họ và tên
+                <input asp-for="Customer.Name" autocomplete="name">
+            </label>
+            <label>
+                Số điện thoại
+                <input asp-for="Customer.Phone" autocomplete="tel">
+            </label>
+            @* Địa chỉ theo ERD: Tỉnh/thành (TINH_THANH) → Phường/xã (PHUONG_XA) → số nhà, tên đường *@
+            <div class="form-two">
+                <label>
+                    Tỉnh / Thành phố
+                    <select asp-for="Customer.ProvinceId" data-province-select>
+                        <option value="">-- Chọn tỉnh/thành --</option>
+                        @foreach (var p in Model.Provinces)
+                        {
+                            <option value="@p.Id">@p.FullName</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Phường / Xã
+                    <select asp-for="Customer.WardId" data-ward-select>
+                        <option value="">-- Chọn phường/xã --</option>
+                        @foreach (var p in Model.Provinces)
+                        {
+                            <optgroup label="@p.FullName" data-province="@p.Id">
+                                @foreach (var w in p.Wards.OrderBy(w => w.Type).ThenBy(w => w.Name))
+                                {
+                                    <option value="@w.Id">@w.FullName</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                </label>
+            </div>
+            <label>
+                Số nhà, tên đường
+                <input asp-for="Customer.Address" autocomplete="street-address" placeholder="Ví dụ: 12 Lê Lợi">
+            </label>
+            <label>
+                Ghi chú
+                <textarea asp-for="Customer.Note" maxlength="255"></textarea>
+            </label>
+            @* Phương thức thanh toán lấy từ bảng PHUONG_THUC_TT *@
+            <div class="payment-method">
+                <span>Phương thức thanh toán</span>
+                @foreach (var m in Model.PaymentMethods)
+                {
+                    <label class="payment-option">
+                        <input type="radio" name="Customer.PaymentMethodId" value="@m.Id" checked="@(Model.Customer.PaymentMethodId == m.Id)">
+                        <p><b>@m.Name</b>@m.Description</p>
+                    </label>
+                }
+            </div>
+            <button class="button button-dark">Xác nhận đặt hàng ↗</button>
+        </form>
+
+        @* Bên phải: tóm tắt đơn hàng *@
+        <aside class="order-summary">
+            <h3>Đơn hàng của bạn</h3>
+            @foreach (var item in Model.Items)
+            {
+                <div>
+                    <span>@item.Product.Name × @item.Quantity</span>
+                    <b>@item.LineTotal.ToString("N0")₫</b>
+                </div>
+            }
+            <hr>
+            <div>
+                <span>Tạm tính</span>
+                <b>@Model.Subtotal.ToString("N0")₫</b>
+            </div>
+            <div>
+                <span>Phí giao hàng</span>
+                <b>@(Model.ShippingFee == 0 ? "Miễn phí" : Model.ShippingFee.ToString("N0") + "₫")</b>
+            </div>
+            <div class="summary-total">
+                <span>Tổng cộng</span>
+                <b>@Model.Total.ToString("N0")₫</b>
+            </div>
+            <small>Miễn phí giao hàng cho đơn từ @ShopRules.FreeShippingThreshold.ToString("N0")₫</small>
+        </aside>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        // Chọn tỉnh/thành thì danh sách phường/xã chỉ còn các phường/xã của tỉnh đó.
+        (() => {
+            const province = document.querySelector('[data-province-select]');
+            const ward = document.querySelector('[data-ward-select]');
+            if (!province || !ward) return;
+            const groups = [...ward.querySelectorAll('optgroup')];
+            const placeholder = ward.options[0];
+            const show = () => {
+                const current = ward.value;
+                ward.replaceChildren(placeholder);
+                groups
+                    .filter(g => !province.value || g.dataset.province === province.value)
+                    .forEach(g => ward.append(g));
+                ward.value = [...ward.options].some(o => o.value === current) ? current : '';
+            };
+            // Chọn phường/xã trước thì tự chọn luôn tỉnh/thành của phường/xã đó.
+            ward.addEventListener('change', () => {
+                const group = ward.selectedOptions[0]?.parentElement;
+                if (group?.dataset.province) province.value = group.dataset.province;
+            });
+            province.addEventListener('change', show);
+            show();
+        })();
+    </script>
+}

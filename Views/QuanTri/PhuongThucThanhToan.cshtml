@@ -1,0 +1,44 @@
+@model IReadOnlyList<PaymentMethod>
+@{
+    ViewData["Title"] = "Phương thức thanh toán";
+    var counts = (Dictionary<int, int>)ViewBag.Counts;
+}
+
+<section class="page-wrap admin-page">
+    <a class="back-link" asp-action="Index">← Bảng điều khiển</a>
+    <h1 class="page-title">Phương thức <em>thanh toán</em></h1>
+    <p class="muted">
+        Bảng PHUONG_THUC_TT. Mã phương thức cố định vì chương trình dựa vào đó để xử lý đơn,
+        nên chỉ sửa được tên và mô tả. Đơn mới hiện chỉ nhận thanh toán khi nhận hàng (COD).
+    </p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Mã · tên · mô tả</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var x in Model)
+                {
+                    <tr>
+                        <td colspan="2">
+                            <div class="editable-row">
+                                <form asp-action="SuaPhuongThucThanhToan" method="post">
+                                    <input type="hidden" name="id" value="@x.Id">
+                                    <b>@x.Id</b>
+                                    <input name="name" value="@x.Name" required maxlength="50">
+                                    <input name="description" value="@x.Description" maxlength="100" placeholder="Mô tả">
+                                    <small class="muted">@counts.GetValueOrDefault(x.Id) lần thanh toán</small>
+                                    <button class="button button-outline">Lưu</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

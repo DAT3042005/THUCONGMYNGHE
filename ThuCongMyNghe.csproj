@@ -9,9 +9,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.34" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="tests/**;_buildcheck/**" />
-    <Content Remove="tests/**;_buildcheck/**" />
-    <None Remove="tests/**;_buildcheck/**" />
-    <EmbeddedResource Remove="tests/**;_buildcheck/**" />
+    <Compile Remove="KiemThu/**;_buildcheck/**" />
+    <Content Remove="KiemThu/**;_buildcheck/**" />
+    <None Remove="KiemThu/**;_buildcheck/**" />
+    <EmbeddedResource Remove="KiemThu/**;_buildcheck/**" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,116 @@
+@model IReadOnlyList<Province>
+@{
+    ViewData["Title"] = "Tỉnh/thành và phường/xã";
+    var selected = ViewBag.Selected as Province;
+}
+
+<section class="page-wrap admin-page">
+    <a class="back-link" asp-action="Index">← Bảng điều khiển</a>
+    <h1 class="page-title">Tỉnh/thành <em>& phường/xã</em></h1>
+    <p class="muted">
+        Bảng TINH_THANH và PHUONG_XA dùng cho địa chỉ giao hàng và nhà cung cấp.
+        Phường/xã có sẵn chỉ là dữ liệu mẫu, quản trị thêm hoặc sửa cho đúng ở đây.
+    </p>
+
+    @* Form thêm tỉnh/thành *@
+    <form class="admin-add-form" asp-action="ThemTinhThanh" method="post">
+        <input name="name" required maxlength="100" placeholder="Tên tỉnh/thành (ví dụ: Hà Nội)">
+        <select name="type">
+            @foreach (var t in QuanTriController.ProvinceTypes)
+            {
+                <option>@t</option>
+            }
+        </select>
+        <button class="button button-dark">Thêm tỉnh/thành</button>
+    </form>
+
+    <div class="address-layout">
+        @* Bên trái: danh sách tỉnh/thành *@
+        <ul class="province-list">
+            @foreach (var p in Model)
+            {
+                <li>
+                    <a class="@(p.Id == selected?.Id ? "active" : "")" asp-action="TinhThanh" asp-route-id="@p.Id">
+                        <span>@p.FullName</span>
+                        <small>@p.Wards.Count phường/xã</small>
+                    </a>
+                </li>
+            }
+        </ul>
+
+        @* Bên phải: tỉnh/thành đang chọn và các phường/xã của nó *@
+        @if (selected is not null)
+        {
+            <div>
+                <h2 class="admin-heading">@selected.FullName</h2>
+                <div class="editable-row">
+                    <form asp-action="SuaTinhThanh" method="post">
+                        <input type="hidden" name="id" value="@selected.Id">
+                        <input name="name" value="@selected.Name" required maxlength="100">
+                        <select name="type">
+                            @foreach (var t in QuanTriController.ProvinceTypes)
+                            {
+                                <option selected="@(t == selected.Type)">@t</option>
+                            }
+                        </select>
+                        <button class="button button-outline">Lưu</button>
+                    </form>
+                    <form asp-action="XoaTinhThanh" method="post" onsubmit="return confirm('Xóa tỉnh/thành này?')">
+                        <input type="hidden" name="id" value="@selected.Id">
+                        <button class="danger-link">Xóa</button>
+                    </form>
+                </div>
+
+                <h3>Phường / xã</h3>
+                <form class="admin-add-form" asp-action="ThemPhuongXa" method="post">
+                    <input type="hidden" name="provinceId" value="@selected.Id">
+                    <select name="type">
+                        @foreach (var t in QuanTriController.WardTypes)
+                        {
+                            <option>@t</option>
+                        }
+                    </select>
+                    <input name="name" required maxlength="100" placeholder="Tên phường/xã (ví dụ: Hoàn Kiếm)">
+                    <button class="button button-dark">Thêm phường/xã</button>
+                </form>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Loại · tên phường/xã</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var w in selected.Wards.OrderBy(w => w.Type).ThenBy(w => w.Name))
+                            {
+                                <tr>
+                                    <td colspan="2">
+                                        <div class="editable-row">
+                                            <form asp-action="SuaPhuongXa" method="post">
+                                                <input type="hidden" name="id" value="@w.Id">
+                                                <select name="type">
+                                                    @foreach (var t in QuanTriController.WardTypes)
+                                                    {
+                                                        <option selected="@(t == w.Type)">@t</option>
+                                                    }
+                                                </select>
+                                                <input name="name" value="@w.Name" required maxlength="100">
+                                                <button class="button button-outline">Lưu</button>
+                                            </form>
+                                            <form asp-action="XoaPhuongXa" method="post">
+                                                <input type="hidden" name="id" value="@w.Id">
+                                                <button class="danger-link">Xóa</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</section>
